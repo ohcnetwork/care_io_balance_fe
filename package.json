@@ -6,7 +6,12 @@
   "description": "Intake and output observations for CARE questionnaire groups",
   "author": "Open Healthcare Network",
   "license": "MIT",
+  "portless": {
+    "name": "care-io-balance",
+    "script": "dev"
+  },
   "scripts": {
+    "dev": "vite build && concurrently -k -n build,serve \"vite build --watch\" \"vite preview\"",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
@@ -29,6 +34,7 @@
     "@types/react": "^19.1.1",
     "@types/react-dom": "^19.1.2",
     "@vitejs/plugin-react": "^4.7.0",
+    "concurrently": "^9.2.5",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^5.2.0",
     "eslint-plugin-react-refresh": "^0.4.19",

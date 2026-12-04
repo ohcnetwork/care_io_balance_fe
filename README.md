@@ -31,6 +31,8 @@ npm run build
 npm run preview
 ```
 
+To serve a rebuilding remote, run `portless` here (or `npm run dev` if unavailable): it builds, watches, and serves it at `https://care-io-balance.localhost/assets/remoteEntry.js` (`http://127.0.0.1:4181` with `npm run dev`).
+
 Ship all of `dist`, including `assets/remoteEntry.js`, chunks, CSS and `locale`. Enable using CARE's normal remote plugin configuration with slug `care_io_balance_fe`. The plugin shares React, ReactDOM and react-i18next with the host and scopes CSS to `.care-io-balance-fe`.
 
 Host checks (run from `care_fe`):
