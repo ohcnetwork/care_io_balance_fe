@@ -1,0 +1,14 @@
+{
+  "id": "care_io_balance_fe",
+  "name": "CARE I/O Balance",
+  "description": "Fluid intake and output charting for CARE. A questionnaire group records intake and output entries as Observations, and an encounter tab shows daily intake, output and net balance with hourly and shift totals.",
+  "publisher": "ohcnetwork",
+  "license": "MIT",
+  "icon": "https://care-3-1.care-io-balance-fe.pages.dev/icon.svg",
+  "categories": ["clinical", "nursing", "questionnaire"],
+  "frontend": {
+    "url": "https://care-3-1.care-io-balance-fe.pages.dev/assets/remoteEntry.js",
+    "name": "care_io_balance_fe",
+    "plug": "care_io_balance_fe"
+  }
+}
