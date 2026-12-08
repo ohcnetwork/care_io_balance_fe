@@ -42,6 +42,16 @@ const MARKER_CLASS = "mr-2 size-2.25 shrink-0 rounded-xs";
 const SCROLL_REGION =
   "focus-visible:outline-ring max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 print:overflow-visible *:data-[slot=table-container]:overflow-visible *:data-[slot=table-container]:border-0";
 const CARD_CLASS = "min-w-0 overflow-hidden break-inside-avoid";
+/** How the entry log shows a time, both its own and those inside notes. */
+const ENTRY_TIME: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+};
+/** Notes store measurement times as ISO timestamps (see IOEntry). */
+const ISO_TIMESTAMP =
+  /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/g;
 
 export default function IOHistory({
   load,
@@ -485,12 +495,7 @@ export default function IOHistory({
                             >
                               {new Date(entry.recordedAt).toLocaleString(
                                 undefined,
-                                {
-                                  month: "short",
-                                  day: "numeric",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                },
+                                ENTRY_TIME,
                               )}
                             </time>
                           </TableCell>
@@ -510,7 +515,14 @@ export default function IOHistory({
                             {t(entry.kind.key)}
                           </TableCell>
                           <TableCell className="text-muted-foreground max-w-[360px] px-4 align-top text-xs whitespace-pre-wrap wrap-anywhere">
-                            {entry.note || "—"}
+                            {entry.note
+                              ? entry.note.replace(ISO_TIMESTAMP, (iso) =>
+                                  new Date(iso).toLocaleString(
+                                    undefined,
+                                    ENTRY_TIME,
+                                  ),
+                                )
+                              : "—"}
                           </TableCell>
                           <TableCell className="px-4 text-right align-top font-medium tabular-nums">
                             {format(entry.volume)}
