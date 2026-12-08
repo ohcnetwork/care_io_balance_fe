@@ -11,15 +11,31 @@ A frontend questionnaire plugin for multiple intake/output entries and recorded 
 
 See [SCHEMA.md](SCHEMA.md) for fields, serialized examples, exact emitted records and backend limits.
 
+## CARE compatibility
+
+| Branch     | CARE versions |
+| ---------- | ------------- |
+| `care-3.1` | 3.1 and later |
+
+This plugin follows CARE's [compatibility-branch model](https://openhealthcarenetwork.atlassian.net/wiki/spaces/CareEngineering/pages/19038441/Care+Versioning#Care-Plugin-Versioning). A `care-X.Y` branch names the lowest CARE version it supports, and stays current until a CARE release changes the plugin interface and a new `care-X.Z` branch starts. Releases within a branch use semantic versioning and immutable tags. Deploy the newest branch that does not exceed your CARE version.
+
 ## Install and author
 
 Place this directory at `care_fe/apps/care_io_balance_fe` and run `npm install` here. Start the host with `CARE_LOCAL_PLUGIN=1 portless` (or `CARE_LOCAL_PLUGIN=1 npm run dev` if unavailable). In an encounter questionnaire, select **Group → Intake / output balance**. The builder enables panel mode (`is_component: true`). Save and reload the definition before use.
 
-The form uses the existing group bindings and validation. All controls and styling are packaged inside this plugin. The encounter tab receives the existing `patient` and `encounter` props, reads `window.CARE_API_URL` and CARE’s `care_access_token` session key, and fetches every page of the existing Observation API with encounter scoping and cancellation. It requires no core callback or additional endpoint. The plugin supplies its encounter-tab label at runtime.
+The form uses the existing group bindings and validation. Its controls are CARE's own UI components, copied into this plugin (see [Styling](#styling)). The encounter tab receives the existing `patient` and `encounter` props, reads `window.CARE_API_URL` and CARE’s `care_access_token` session key, and fetches every page of the existing Observation API with encounter scoping and cancellation. It requires no core callback or additional endpoint. The plugin supplies its encounter-tab label at runtime.
 
 The manifest registers `encounterTabs.io_balance`; the host labels it **I/O Balance**. Enable the plugin to display the tab alongside the other encounter tabs. No questionnaire must be open to view saved totals.
 
 Existing forms built from the earlier draft need **Repair schema** in the editor and panel mode enabled. The renderer does not rewrite stored definitions or historical responses.
+
+## Styling
+
+The plugin uses CARE's own UI components and design tokens, so it matches the surrounding page and follows CARE's theme (dark mode, colour-vision and high-contrast modes, and any deployment palette). Intake and output keep their distinct teal and blue from CARE's colour palette.
+
+- `src/components/ui/` holds copies of the CareUI components shipped in `care_fe/src/components/ui/`, made with care_fe's `npm run clone-component -- @/components/ui/<name> care_io_balance_fe`. Do not edit them, except where marked as a plugin adaptation: portalled popups mount in the plug root (`src/lib/plug-root.ts`) so the scoped stylesheet still reaches them. Re-clone with `--force` to pick up CARE updates.
+- `src/style/careui.css` maps Tailwind utilities to CARE's tokens as a reference only (`bg-primary` → `var(--primary)`); it declares no token of its own. Copy its blocks again from `care_fe/src/style/careui.css` when CARE's theme changes.
+- The production stylesheet is scoped to `.care-io-balance-fe` so its utilities cannot restyle CARE. `npm run guard` checks the build: every rule is scoped, no CareUI token is redeclared, and no chunk calls hooks on a bundled React.
 
 ## Build and checks
 
@@ -28,6 +44,7 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run guard
 npm run preview
 ```
 

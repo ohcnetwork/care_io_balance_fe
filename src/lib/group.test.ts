@@ -39,6 +39,7 @@ function row(
     period_start: start,
   };
   return {
+    key: 0,
     onChange: () => {},
     remove: () => {},
     fields: Object.fromEntries(

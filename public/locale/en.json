@@ -91,5 +91,5 @@
   "filter_empty": "No entries match this filter.",
   "history_undated": "Some entries have no valid recording time. They are included in the encounter balance but excluded from the daily chart.",
   "notes": "Notes",
-  "encounter_tab": "I/O Balance"
+  "ENCOUNTER_TAB__io_balance": "I/O Balance"
 }

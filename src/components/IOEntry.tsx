@@ -1,8 +1,32 @@
+import {
+  ChevronsLeftRightIcon,
+  ChevronsRightLeftIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { Fragment, useId } from "react";
-import { useTranslation } from "../hooks/useTranslation";
-import { KINDS, localDateTime, selected } from "../lib/group";
-import type { GroupRow, QuestionnaireResponse } from "../types/host";
-import { Button, Input, Select, Textarea } from "./controls";
+
+import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+
+import { useTranslation } from "@/hooks/useTranslation";
+
+import { KINDS, localDateTime, selected } from "@/lib/group";
+import { cn } from "@/lib/utils";
+import type { GroupRow, QuestionnaireResponse } from "@/types/host";
+
+/** Compact (36px) controls on wider screens, CARE's touch size below. */
+const INPUT_CLASS = "md:[--input-height:--spacing(9)]";
 
 export default function IOEntry({
   row,
@@ -63,20 +87,39 @@ export default function IOEntry({
   const errors = Object.values(row.fields).flatMap((f) =>
     f && !f.hidden ? f.errors : [],
   );
+  const cell = cn(
+    "px-2.5 py-1.5 whitespace-normal print:p-1",
+    disabled && "wrap-anywhere",
+  );
+  const optional = cn(
+    cell,
+    !disabled && "min-w-[190px]",
+    !expanded && "hidden print:table-cell",
+  );
+  const kindOptions = (row.fields.kind?.question.answer_option ?? []).filter(
+    (option) =>
+      KINDS.some(
+        (candidate) =>
+          candidate.key === option.value &&
+          candidate.direction === (kind?.direction ?? "input"),
+      ),
+  );
   return (
-    <tr
-      className={placeholder ? "io-new-entry" : "io-entry"}
+    <TableRow
+      data-slot={placeholder ? "io-new-entry" : "io-entry"}
+      className={placeholder ? "bg-soft-background" : "break-inside-avoid"}
       aria-label={placeholder ?? t("entry", { number })}
     >
-      <td>
+      <TableCell className={cn(cell, !disabled && "min-w-[230px]")}>
         {visible("kind") && (
-          <label htmlFor={`${id}-kind`}>
-            <span className="io-sr-only">{t("kind")}</span>
+          <>
+            <Label htmlFor={`${id}-kind`} className="sr-only">
+              {t("kind")}
+            </Label>
             {disabled ? (
               <strong>{kind ? t(kind.key) : t("missing")}</strong>
             ) : (
               <Select
-                id={`${id}-kind`}
                 value={kind?.key ?? ""}
                 disabled={locked("kind") || rowLocked}
                 onValueChange={(next) => {
@@ -88,51 +131,63 @@ export default function IOEntry({
                     [next]: { values: field?.response.values ?? [] },
                   });
                 }}
-                options={(row.fields.kind?.question.answer_option ?? [])
-                  .filter((option) =>
-                    KINDS.some(
-                      (candidate) =>
-                        candidate.key === option.value &&
-                        candidate.direction === (kind?.direction ?? "input"),
-                    ),
-                  )
-                  .map((option) => ({
-                    value: option.value,
-                    label: t(option.value),
-                  }))}
-              />
+              >
+                <SelectTrigger id={`${id}-kind`} size="sm" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {kindOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {t(option.value)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </label>
+          </>
         )}
-        {!field && <p role="alert">{t("schema_error")}</p>}
-        {errors.map((error, index) => (
-          <p role="alert" key={index}>
-            {error.msg ?? error.error}
-          </p>
-        ))}
-      </td>
-      <td className="io-details-cell">
+        {!field && (
+          <FieldError className="mt-1 flex">{t("schema_error")}</FieldError>
+        )}
+        {errors.length > 0 && (
+          <FieldError className="mt-1 flex">
+            <span className="flex flex-col">
+              {errors.map((error, index) => (
+                <span key={index}>{error.msg ?? error.error}</span>
+              ))}
+            </span>
+          </FieldError>
+        )}
+      </TableCell>
+      <TableCell className={cn(cell, !disabled && "w-full min-w-[190px]")}>
         {visible("source") && (!disabled || !!value("source")) && (
-          <label htmlFor={`${id}-source`}>
-            <span className="io-sr-only">{t("source")}</span>
+          <>
+            <Label htmlFor={`${id}-source`} className="sr-only">
+              {t("source")}
+            </Label>
             {disabled ? (
-              <span>{String(value("source") ?? "")}</span>
+              <span className="whitespace-pre-wrap">
+                {String(value("source") ?? "")}
+              </span>
             ) : (
               <Input
                 id={`${id}-source`}
+                className={INPUT_CLASS}
                 placeholder={t("details_placeholder")}
                 value={String(value("source") ?? "")}
                 disabled={locked("source") || (kind ? locked(kind.key) : true)}
                 onChange={(e) => textPatch("source", e.target.value)}
               />
             )}
-          </label>
+          </>
         )}
-      </td>
-      <td className="io-volume-cell">
+      </TableCell>
+      <TableCell className={cn(cell, !disabled && "min-w-[120px]")}>
         {field && !field.hidden && (
-          <label htmlFor={`${id}-volume`}>
-            <span className="io-sr-only">{t("volume")}</span>
+          <>
+            <Label htmlFor={`${id}-volume`} className="sr-only">
+              {t("volume")}
+            </Label>
             {disabled ? (
               <strong>
                 {available === "known"
@@ -142,6 +197,7 @@ export default function IOEntry({
             ) : (
               <Input
                 id={`${id}-volume`}
+                className={cn(INPUT_CLASS, "text-right tabular-nums")}
                 type="number"
                 placeholder="0"
                 inputMode="decimal"
@@ -162,31 +218,35 @@ export default function IOEntry({
                 }
               />
             )}
-          </label>
+          </>
         )}
-      </td>
+      </TableCell>
       {!disabled && (
-        <td className="io-expand-cell">
+        <TableCell className="bg-soft-background w-8 p-0 print:hidden">
           <Button
             type="button"
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground w-8 md:[--button-size:--spacing(9)]"
             aria-expanded={expanded}
             aria-label={t(expanded ? "hide_optional" : "show_optional")}
             title={t(expanded ? "hide_optional" : "show_optional")}
             onClick={onToggleAdvanced}
           >
-            <span aria-hidden="true">{expanded ? "›‹" : "‹›"}</span>
+            {expanded ? <ChevronsRightLeftIcon /> : <ChevronsLeftRightIcon />}
           </Button>
-        </td>
+        </TableCell>
       )}
-      <td className="io-optional">
+      <TableCell className={optional}>
         {visible("availability") && (
-          <label htmlFor={`${id}-availability`}>
-            <span className="io-sr-only">{t("availability")}</span>
+          <>
+            <Label htmlFor={`${id}-availability`} className="sr-only">
+              {t("availability")}
+            </Label>
             {disabled ? (
               <span>{t(String(available))}</span>
             ) : (
               <Select
-                id={`${id}-availability`}
                 value={String(available)}
                 disabled={locked("availability") || !kind || locked(kind.key)}
                 onValueChange={(next) =>
@@ -197,25 +257,36 @@ export default function IOEntry({
                     ...(kind ? { [kind.key]: { values: [] } } : {}),
                   })
                 }
-                options={(
-                  row.fields.availability?.question.answer_option ?? []
-                ).map((option) => ({
-                  value: option.value,
-                  label: t(option.value),
-                }))}
-              />
+              >
+                <SelectTrigger
+                  id={`${id}-availability`}
+                  size="sm"
+                  className="w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(row.fields.availability?.question.answer_option ?? []).map(
+                    (option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {t(option.value)}
+                      </SelectItem>
+                    ),
+                  )}
+                </SelectContent>
+              </Select>
             )}
-          </label>
+          </>
         )}
-      </td>
+      </TableCell>
       {(["measured_at", "period_start"] as const).map((key) => (
         <Fragment key={key}>
-          <td className="io-optional">
+          <TableCell className={optional}>
             {visible(key) && (!disabled || !!value(key)) && (
-              <label key={key} htmlFor={`${id}-${key}`}>
-                <span className="io-sr-only">
+              <>
+                <Label htmlFor={`${id}-${key}`} className="sr-only">
                   {t(key === "measured_at" ? "when" : "start")}
-                </span>
+                </Label>
                 {disabled ? (
                   <span>
                     {value(key)
@@ -225,6 +296,7 @@ export default function IOEntry({
                 ) : (
                   <Input
                     id={`${id}-${key}`}
+                    className={INPUT_CLASS}
                     type="datetime-local"
                     disabled={locked(key) || (kind ? locked(kind.key) : true)}
                     value={localDateTime(value(key) as Date | undefined)}
@@ -244,56 +316,51 @@ export default function IOEntry({
                     }
                   />
                 )}
-              </label>
+              </>
             )}
-          </td>
+          </TableCell>
         </Fragment>
       ))}
-      <td className="io-optional">
+      <TableCell className={optional}>
         {visible("comment") && (
-          <label htmlFor={`${id}-comment`}>
-            <span className="io-sr-only">{t("comment")}</span>
+          <>
+            <Label htmlFor={`${id}-comment`} className="sr-only">
+              {t("comment")}
+            </Label>
             {disabled ? (
-              <span>{String(value("comment") ?? "")}</span>
+              <span className="whitespace-pre-wrap">
+                {String(value("comment") ?? "")}
+              </span>
             ) : (
               <Textarea
                 id={`${id}-comment`}
+                className="min-h-12 md:min-h-9"
                 rows={1}
                 value={String(value("comment") ?? "")}
                 disabled={locked("comment") || (kind ? locked(kind.key) : true)}
                 onChange={(e) => textPatch("comment", e.target.value)}
               />
             )}
-          </label>
+          </>
         )}
-      </td>
+      </TableCell>
       {!disabled && (
-        <td>
+        <TableCell className={cell}>
           {!placeholder && (
             <Button
               type="button"
-              className="io-remove"
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 w-8 md:[--button-size:--spacing(9)] print:hidden"
               disabled={rowLocked}
               aria-label={t("remove", { number })}
               onClick={row.remove}
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.75"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6" />
-              </svg>
+              <Trash2Icon />
             </Button>
           )}
-        </td>
+        </TableCell>
       )}
-    </tr>
+    </TableRow>
   );
 }

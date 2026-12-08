@@ -55,6 +55,7 @@ export async function mountIO(
     const Component = definition.component;
     const rows = (responses[question.id].sub_results ?? []).map(
       (row, rowIndex) => ({
+        key: rowIndex,
         fields: groupBindings(
           question,
           definition,

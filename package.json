@@ -13,10 +13,16 @@
     "lint": "eslint .",
     "format": "prettier --write src public/locale *.md *.json *.ts *.js",
     "typecheck": "tsc -b",
-    "lint-fix": "eslint . --fix"
+    "lint-fix": "eslint . --fix",
+    "guard": "node scripts/check-single-react.mjs && node scripts/check-styles.mjs"
   },
   "dependencies": {
-    "react-i18next": "^17.0.8"
+    "@base-ui/react": "1.9.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.17.0",
+    "react-i18next": "^17.0.8",
+    "tailwind-merge": "^3.6.0"
   },
   "peerDependencies": {
     "react": "^19.1.0",
@@ -25,6 +31,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@originjs/vite-plugin-federation": "^1.4.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^22.14.1",
     "@types/react": "^19.1.1",
     "@types/react-dom": "^19.1.2",
@@ -34,10 +41,14 @@
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^16.0.0",
     "i18next": "^26.4.2",
+    "postcss": "^8.5.34",
+    "postcss-selector-parser": "^7.2.1",
     "prettier": "^3.8.3",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.19.4",
+    "tw-animate-css": "^1.4.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.29.1",
     "vite": "^6.4.3"

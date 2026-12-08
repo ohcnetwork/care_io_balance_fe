@@ -1,10 +1,30 @@
+import { ChevronsLeftRightIcon, ChevronsRightLeftIcon } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "../hooks/useTranslation";
-import { selected, totals } from "../lib/group";
-import "../style/index.css";
-import type { GroupInputProps, QuestionnaireResponse } from "../types/host";
-import { Button } from "./controls";
+
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+import { useTranslation } from "@/hooks/useTranslation";
+
+import { selected, totals } from "@/lib/group";
+import { PLUG_ROOT_CLASS } from "@/lib/plug-root";
+import { cn } from "@/lib/utils";
+import "@/style/index.css";
+import type { GroupInputProps, QuestionnaireResponse } from "@/types/host";
+
 import IOEntry from "./IOEntry";
+
+/** Intake and output keep distinct colours from CARE's palette. */
+const MARKER = { input: "bg-teal-600", output: "bg-blue-600" } as const;
 
 export default function IOBalanceInput({
   rows,
@@ -18,14 +38,25 @@ export default function IOBalanceInput({
     input: false,
     output: false,
   });
+  // The blank row takes the key the host gives the next row, so it stays
+  // mounted (and keeps focus) when an edit turns it into an entry.
+  const [savedNextKey, setNextKey] = useState(0);
+  const nextKey = Math.max(savedNextKey, ...rows.map((row) => row.key + 1));
+  if (nextKey !== savedNextKey) setNextKey(nextKey);
   const format = (value: number) =>
     new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(
       value,
     );
   return (
-    <div className="care-io-balance-fe io-form">
+    <div
+      className={cn(PLUG_ROOT_CLASS, "flex min-w-0 flex-col gap-4 text-sm")}
+      data-slot="io-balance-form"
+    >
       {!!summary.incomplete && (
-        <p role="status" className="io-incomplete">
+        <p
+          role="status"
+          className="rounded-md bg-yellow-50 px-2 py-1 text-xs text-yellow-800 dark:bg-yellow-400/15 dark:text-yellow-300"
+        >
           {t("incomplete", { count: summary.incomplete })}
         </p>
       )}
@@ -47,47 +78,62 @@ export default function IOBalanceInput({
           availability: { values: [{ type: "string", value: "known" }] },
           measured_at: { values: [{ type: "dateTime", value: new Date() }] },
         };
+        const head = "px-2.5 print:p-1 print:whitespace-normal";
+        const optional = cn(head, !expanded && "hidden print:table-cell");
         return (
           <section
-            className="io-entry-section"
+            className="flex flex-col gap-2"
             key={direction}
             aria-label={t(direction)}
           >
-            <div className="io-section-heading">
-              <h4>
+            <div className="flex items-center justify-between gap-3">
+              <h4 className="flex items-center font-medium">
                 <span
-                  className={`io-marker io-${direction}`}
+                  className={cn(
+                    "mr-2 size-2.25 shrink-0 rounded-xs",
+                    MARKER[direction],
+                  )}
                   aria-hidden="true"
                 />
                 {t(direction)}
               </h4>
-              <span className="io-section-total">
+              <span className="text-muted-foreground tabular-nums">
                 {format(summary[direction])} {t("unit")}
               </span>
             </div>
             <div
-              className="io-table-scroll io-entry-container"
+              className="focus-visible:outline-ring max-w-full overflow-x-auto rounded-md border focus-visible:outline-2 focus-visible:outline-offset-2 print:overflow-visible *:data-[slot=table-container]:overflow-visible *:data-[slot=table-container]:border-0"
               role="region"
               aria-label={t(`${direction}_entries`)}
               tabIndex={0}
             >
-              <table
-                className={`io-entry-table ${expanded ? "io-expanded" : "io-collapsed"}${disabled ? " io-readonly" : ""}`}
+              <Table
+                className={cn(
+                  disabled
+                    ? "min-w-0"
+                    : expanded
+                      ? "min-w-[1420px]"
+                      : "min-w-[600px]",
+                  "print:min-w-0 print:table-fixed print:text-[10px]",
+                )}
               >
-                <caption className="io-sr-only">
+                <TableCaption className="sr-only">
                   {t(`${direction}_entries`)}
-                </caption>
-                <thead>
-                  <tr>
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
                     {["kind", "details", "volume"].map((key) => (
-                      <th scope="col" key={key}>
+                      <TableHead scope="col" key={key} className={head}>
                         {t(key)}
-                      </th>
+                      </TableHead>
                     ))}
                     {!disabled && (
-                      <th scope="col" className="io-expand-cell">
+                      <TableHead scope="col" className="w-8 p-0 print:hidden">
                         <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground w-8 md:[--button-size:--spacing(9)]"
                           aria-expanded={expanded}
                           aria-label={t(
                             expanded ? "hide_optional" : "show_optional",
@@ -97,29 +143,31 @@ export default function IOBalanceInput({
                           )}
                           onClick={toggle}
                         >
-                          <span aria-hidden="true">
-                            {expanded ? "›‹" : "‹›"}
-                          </span>
+                          {expanded ? (
+                            <ChevronsRightLeftIcon />
+                          ) : (
+                            <ChevronsLeftRightIcon />
+                          )}
                         </Button>
-                      </th>
+                      </TableHead>
                     )}
                     {["availability", "when", "start", "comment"].map((key) => (
-                      <th scope="col" key={key} className="io-optional">
+                      <TableHead scope="col" key={key} className={optional}>
                         {t(key)}
-                      </th>
+                      </TableHead>
                     ))}
                     {!disabled && (
-                      <th scope="col">
-                        <span className="io-sr-only">{t("actions")}</span>
-                      </th>
+                      <TableHead scope="col" className={head}>
+                        <span className="sr-only">{t("actions")}</span>
+                      </TableHead>
                     )}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {[
                     ...entries.map(({ row, index }) => (
                       <IOEntry
-                        key={index}
+                        key={row.key}
                         row={row}
                         number={index + 1}
                         disabled={disabled}
@@ -129,8 +177,9 @@ export default function IOBalanceInput({
                     )),
                     !disabled && (
                       <IOEntry
-                        key={rows.length}
+                        key={nextKey}
                         row={{
+                          key: nextKey,
                           fields: Object.fromEntries(
                             Object.entries(fields).map(([key, field]) => [
                               key,
@@ -163,33 +212,42 @@ export default function IOBalanceInput({
                     ),
                   ]}
                   {disabled && !entries.length && (
-                    <tr>
-                      <td colSpan={7} className="io-empty">
+                    <TableRow>
+                      <TableCell
+                        colSpan={7}
+                        className="text-muted-foreground px-4 py-7 text-center whitespace-normal"
+                      >
                         {t(`empty_${direction}`)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </section>
         );
       })}
-      <div
-        className="io-summary io-form-summary"
+      <Card
+        className="bg-soft-background grid grid-cols-3 px-2 py-2 shadow-none md:px-4 md:py-2.5"
+        data-slot="io-summary"
         aria-label={t("totals_scope")}
       >
         {(["input", "output", "balance"] as const).map((key) => (
-          <div key={key}>
-            <span>{t(key)}</span>
-            <strong>
+          <div
+            key={key}
+            className="flex flex-col px-2 first:pl-0 not-first:border-l md:px-3"
+          >
+            <span className="text-muted-foreground text-xs">{t(key)}</span>
+            <strong className="text-base font-semibold tabular-nums md:text-lg">
               {key === "balance" && summary[key] > 0 ? "+" : ""}
               {format(summary[key])}
-              <small>{t("unit")}</small>
+              <small className="text-muted-foreground ml-1.5 text-xs font-normal">
+                {t("unit")}
+              </small>
             </strong>
           </div>
         ))}
-      </div>
+      </Card>
     </div>
   );
 }

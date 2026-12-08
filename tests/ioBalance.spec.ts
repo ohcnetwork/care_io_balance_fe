@@ -1,6 +1,6 @@
 import type { Question } from "@/types/questionnaire/question";
-import { expect, test } from "../../../node_modules/@playwright/test/index.mjs";
 import { readFile } from "node:fs/promises";
+import { expect, test } from "../../../node_modules/@playwright/test/index.mjs";
 import { createQuestionnaireEncounter } from "../../../tests/helper/questionnaire";
 import {
   addTopLevelQuestion,
@@ -89,10 +89,10 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   await page.goto(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaireKey}`,
   );
-  const chart = page.locator(".care-io-balance-fe");
+  const chart = page.locator('[data-slot="io-balance-form"]');
   await expect(chart).toBeVisible();
-  await expect(chart.locator(".io-new-entry")).toHaveCount(2);
-  await expect(chart.locator(".io-entry")).toHaveCount(0);
+  await expect(chart.locator('[data-slot="io-new-entry"]')).toHaveCount(2);
+  await expect(chart.locator('[data-slot="io-entry"]')).toHaveCount(0);
   await expect(
     chart.getByRole("button", { name: /Add intake|Add output/ }),
   ).toHaveCount(0);
@@ -138,45 +138,47 @@ test("multiple I/O entries persist as coded panel components on the existing bac
     .getByRole("spinbutton", { name: "Volume (mL)" })
     .fill("0");
   const third = chart.getByRole("row", { name: "Entry 3", exact: true });
-  await third
-    .getByRole("combobox", { name: "Source" })
-    .selectOption("wound_drain");
-  await third
-    .getByRole("combobox", { name: "Volume availability" })
-    .selectOption("not-performed");
+  await third.getByRole("combobox", { name: "Source" }).click();
+  await page.getByRole("option", { name: "Wound drain", exact: true }).click();
+  await third.getByRole("combobox", { name: "Volume availability" }).click();
+  await page.getByRole("option", { name: "Not measured", exact: true }).click();
   await chart
     .getByRole("row", { name: "New intake entry", exact: true })
     .getByRole("spinbutton", { name: "Volume (mL)" })
     .fill("0");
   const fourth = chart.getByRole("row", { name: "Entry 4", exact: true });
   await fourth.getByRole("spinbutton", { name: "Volume (mL)" }).fill("420");
-  await expect(chart.locator(".io-summary strong")).toHaveText([
+  await expect(chart.locator('[data-slot="io-summary"] strong')).toHaveText([
     "670mL",
     "0mL",
     "+670mL",
   ]);
   await chart.getByRole("button", { name: "Remove entry 4" }).click();
-  await expect(chart.locator(".io-entry")).toHaveCount(3);
+  await expect(chart.locator('[data-slot="io-entry"]')).toHaveCount(3);
   await expect(
     chart
       .getByRole("table", { name: "Intake entries", exact: true })
-      .locator(".io-entry"),
+      .locator('[data-slot="io-entry"]'),
   ).toHaveCount(1);
   await expect(
     chart
       .getByRole("table", { name: "Output entries", exact: true })
-      .locator(".io-entry"),
+      .locator('[data-slot="io-entry"]'),
   ).toHaveCount(2);
+  await first.getByRole("combobox", { name: "Source" }).click();
   await expect(
-    first
-      .getByRole("combobox", { name: "Source" })
-      .getByRole("option", { name: "Urine", exact: true }),
+    page.getByRole("option", { name: "Oral · measured", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "Urine", exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await second.getByRole("combobox", { name: "Source" }).click();
   await expect(
-    second
-      .getByRole("combobox", { name: "Source" })
-      .getByRole("option", { name: "Oral · measured", exact: true }),
+    page.getByRole("option", { name: "Urine", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "Oral · measured", exact: true }),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
 
@@ -184,7 +186,7 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(second.getByRole("alert").first()).toContainText("nonnegative");
   await second.getByRole("spinbutton", { name: "Volume (mL)" }).fill("0");
-  await expect(chart.locator(".io-summary strong")).toHaveText([
+  await expect(chart.locator('[data-slot="io-summary"] strong')).toHaveText([
     "250mL",
     "0mL",
     "+250mL",
@@ -266,7 +268,7 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   await page.goto(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire_response/${responseId}`,
   );
-  await expect(chart.locator(".io-entry")).toHaveCount(3);
+  await expect(chart.locator('[data-slot="io-entry"]')).toHaveCount(3);
   await expect(chart.getByText("Not measured", { exact: true })).toBeVisible();
   await expect(chart.locator("input,select,textarea,button")).toHaveCount(0);
   await page.screenshot({
@@ -276,7 +278,7 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   await page.goto(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire_response/${responseId}/print`,
   );
-  await expect(chart.locator(".io-entry")).toHaveCount(3);
+  await expect(chart.locator('[data-slot="io-entry"]')).toHaveCount(3);
   await page.emulateMedia({ media: "print" });
   await expect(chart).toBeVisible();
   await page.screenshot({
@@ -287,7 +289,7 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   await page.goto(
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/questionnaire/${questionnaireKey}`,
   );
-  const history = chart.getByRole("region", {
+  const history = page.getByRole("region", {
     name: "Recorded I/O in this encounter",
   });
   await expect(history).toHaveCount(0);
@@ -299,8 +301,10 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   );
   await page.getByRole("tab", { name: "I/O Balance", exact: true }).click();
   await expect(page).toHaveURL(/\/io_balance$/);
-  await expect(history.locator(".io-history-entries tbody tr")).toHaveCount(2);
-  await expect(history.locator(".io-summary strong")).toHaveText([
+  await expect(
+    history.locator('[data-slot="io-history-entries"] tbody tr'),
+  ).toHaveCount(2);
+  await expect(history.locator('[data-slot="io-summary"] strong')).toHaveText([
     "250mL",
     "0mL",
     "+250mL",
@@ -344,7 +348,9 @@ test("multiple I/O entries persist as coded panel components on the existing bac
     history.getByRole("button", { name: "Refresh recorded I/O" }),
   ).toHaveCount(0);
   await page.reload();
-  await expect(history.locator(".io-history-entries tbody tr")).toHaveCount(2);
+  await expect(
+    history.locator('[data-slot="io-history-entries"] tbody tr'),
+  ).toHaveCount(2);
   const pages = [...new Set(offsets)];
   expect(pages).toHaveLength(2);
   expect(pages[0]).toBe(0);
@@ -354,10 +360,10 @@ test("multiple I/O entries persist as coded panel components on the existing bac
   await expect(history.getByRole("alert")).toContainText(
     "Could not load all recorded I/O",
   );
-  await expect(history.locator(".io-summary")).toHaveCount(0);
+  await expect(history.locator('[data-slot="io-summary"]')).toHaveCount(0);
   failLastPage = false;
   await history.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(history.locator(".io-summary strong")).toHaveText([
+  await expect(history.locator('[data-slot="io-summary"] strong')).toHaveText([
     "250mL",
     "0mL",
     "+250mL",
@@ -386,7 +392,7 @@ test("multiple I/O entries persist as coded panel components on the existing bac
     `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/io_balance?selectedEncounter=${otherId}`,
   );
   await selectedRequest;
-  await expect(history.locator(".io-summary strong")).toHaveText([
+  await expect(history.locator('[data-slot="io-summary"] strong')).toHaveText([
     "0mL",
     "0mL",
     "0mL",
@@ -488,7 +494,7 @@ for (const mode of ["local", "remote"] as const) {
       },
       { mode, remoteUrl: process.env.CARE_IO_REMOTE_URL },
     );
-    const chart = page.locator(".care-io-balance-fe");
+    const chart = page.locator('[data-slot="io-balance-form"]');
     const untouched = JSON.parse(
       (await page.locator("#submitted").textContent()) ?? "[]",
     );
@@ -497,7 +503,7 @@ for (const mode of ["local", "remote"] as const) {
         (result: { sub_results?: unknown[] }) => result.sub_results ?? [],
       ),
     ).toHaveLength(0);
-    await expect(chart.locator(".io-new-entry")).toHaveCount(2);
+    await expect(chart.locator('[data-slot="io-new-entry"]')).toHaveCount(2);
     await chart
       .getByRole("row", { name: "New intake entry", exact: true })
       .getByRole("spinbutton", { name: "Volume (mL)" })
@@ -510,10 +516,14 @@ for (const mode of ["local", "remote"] as const) {
     await expect(
       first.getByRole("spinbutton", { name: "Volume (mL)" }),
     ).toHaveValue("250");
-    await expect(chart.locator(".io-new-entry")).toHaveCount(2);
-    await first
-      .getByRole("combobox", { name: "Source" })
-      .selectOption("iv_measured");
+    await expect(chart.locator('[data-slot="io-new-entry"]')).toHaveCount(2);
+    await first.getByRole("combobox", { name: "Source" }).click();
+    await page
+      .getByRole("option", {
+        name: "IV fluid / blood product · measured",
+        exact: true,
+      })
+      .click();
     await expect(
       first.getByRole("spinbutton", { name: "Volume (mL)" }),
     ).toHaveValue("250");
@@ -557,7 +567,7 @@ for (const mode of ["local", "remote"] as const) {
     );
     await second.getByRole("spinbutton", { name: "Volume (mL)" }).fill("150");
     await second.getByRole("spinbutton", { name: "Volume (mL)" }).clear();
-    await expect(chart.locator(".io-summary strong")).toHaveText([
+    await expect(chart.locator('[data-slot="io-summary"] strong')).toHaveText([
       "250mL",
       "0mL",
       "+250mL",
@@ -568,7 +578,7 @@ for (const mode of ["local", "remote"] as const) {
       .getByRole("spinbutton", { name: "Volume (mL)" })
       .fill("0");
     await chart.getByRole("button", { name: "Remove entry 3" }).click();
-    await expect(chart.locator(".io-entry")).toHaveCount(2);
+    await expect(chart.locator('[data-slot="io-entry"]')).toHaveCount(2);
     await page.getByRole("checkbox", { name: "Lock chart" }).check();
     await expect(chart.getByRole("button")).toHaveCount(0);
     await expect(chart.locator("input,select,textarea")).toHaveCount(0);
@@ -579,7 +589,7 @@ for (const mode of ["local", "remote"] as const) {
     ).toBeTruthy();
     await page.getByRole("button", { name: "Save test response" }).click();
     await expect(chart.locator("input,select,textarea,button")).toHaveCount(0);
-    await expect(chart.locator(".io-summary strong")).toHaveText([
+    await expect(chart.locator('[data-slot="io-summary"] strong')).toHaveText([
       "250mL",
       "150mL",
       "+100mL",
@@ -640,8 +650,10 @@ for (const mode of ["local", "remote"] as const) {
     const tab = page.getByRole("region", {
       name: "Recorded I/O in this encounter",
     });
-    await expect(tab.locator(".io-history-entries tbody tr")).toHaveCount(1);
-    await expect(tab.locator(".io-summary strong")).toHaveText([
+    await expect(
+      tab.locator('[data-slot="io-history-entries"] tbody tr'),
+    ).toHaveCount(1);
+    await expect(tab.locator('[data-slot="io-summary"] strong')).toHaveText([
       "0mL",
       "125mL",
       "-125mL",
@@ -652,12 +664,14 @@ for (const mode of ["local", "remote"] as const) {
     await tab.getByRole("button", { name: "Intake", exact: true }).click();
     await expect(tab.getByText("No entries match this filter.")).toBeVisible();
     await tab.getByRole("button", { name: "Output", exact: true }).click();
-    await expect(tab.locator(".io-history-entries tbody tr")).toHaveCount(1);
+    await expect(
+      tab.locator('[data-slot="io-history-entries"] tbody tr'),
+    ).toHaveCount(1);
     await tab.getByLabel("Chart date").fill("2026-09-01");
     await expect(
       tab.getByText("No recorded volume components found for this chart date."),
     ).toBeVisible();
-    await expect(tab.locator(".io-summary strong")).toHaveText([
+    await expect(tab.locator('[data-slot="io-summary"] strong')).toHaveText([
       "0mL",
       "0mL",
       "0mL",

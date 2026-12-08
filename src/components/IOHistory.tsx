@@ -1,12 +1,47 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useTranslation } from "../hooks/useTranslation";
-import type { PanelObservation } from "../lib/observations";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TooltipComponent } from "@/components/ui/tooltip";
+
+import { useTranslation } from "@/hooks/useTranslation";
+
+import type { PanelObservation } from "@/lib/observations";
 import {
   dailyReport,
   reportingDay,
   summarizeObservations,
-} from "../lib/observations";
-import { Button, Input } from "./controls";
+} from "@/lib/observations";
+import { cn } from "@/lib/utils";
+
+/** Intake and output keep distinct colours from CARE's palette. */
+const MARKER = { input: "bg-teal-600", output: "bg-blue-600" } as const;
+const MARKER_CLASS = "mr-2 size-2.25 shrink-0 rounded-xs";
+/** A keyboard-scrollable region; it scrolls instead of the Table's own box. */
+const SCROLL_REGION =
+  "focus-visible:outline-ring max-w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 print:overflow-visible *:data-[slot=table-container]:overflow-visible *:data-[slot=table-container]:border-0";
+const CARD_CLASS = "min-w-0 overflow-hidden break-inside-avoid";
 
 export default function IOHistory({
   load,
@@ -14,6 +49,7 @@ export default function IOHistory({
   load: (signal: AbortSignal) => Promise<PanelObservation[]>;
 }) {
   const { t } = useTranslation();
+  const dateId = useId();
   const controller = useRef<AbortController | null>(null);
   const [result, setResult] =
     useState<ReturnType<typeof summarizeObservations>>();
@@ -72,65 +108,76 @@ export default function IOHistory({
   });
   return (
     <section
-      className="io-history"
+      className="flex flex-col gap-4"
       aria-label={t("history_title")}
       aria-busy={status === "loading"}
     >
-      <header className="io-page-heading">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2>{t("page_title")}</h2>
-          <p>{t("history_tab_scope")}</p>
+          <h2 className="text-xl font-semibold tracking-tight md:text-2xl">
+            {t("page_title")}
+          </h2>
+          <p className="text-muted-foreground mt-1">{t("history_tab_scope")}</p>
         </div>
-        <label className="io-date-filter">
-          <span>{t("reporting_date")}</span>
+        <Field className="w-auto min-w-[170px] gap-1.5 print:hidden">
+          <FieldLabel htmlFor={dateId} className="text-xs">
+            {t("reporting_date")}
+          </FieldLabel>
           <Input
+            id={dateId}
             type="date"
-            aria-label={t("reporting_date")}
             value={selectedDay}
             onChange={(event) => setDay(event.target.value)}
           />
-        </label>
+        </Field>
       </header>
-      <p className="io-scope">{t("reporting_scope")}</p>
+      <p className="text-muted-foreground text-xs">{t("reporting_scope")}</p>
       {status === "loading" && (
-        <p role="status" className="io-empty">
+        <p role="status" className="text-muted-foreground py-7 text-center">
           {t("loading")}
         </p>
       )}
       {status === "error" && (
-        <div className="io-error">
-          <p role="alert">{t("history_error")}</p>
-          <Button type="button" onClick={refresh}>
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-destructive">
+            {t("history_error")}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={refresh}>
             {t("retry")}
           </Button>
         </div>
       )}
       {result && (
         <>
-          <div className="io-summary">
+          <div
+            className="grid grid-cols-3 gap-1.5 md:gap-3"
+            data-slot="io-summary"
+          >
             {(["input", "output", "balance"] as const).map((key) => (
-              <div key={key}>
-                <span>
+              <Card key={key} className="p-2.5 md:px-5 md:py-4">
+                <span className="text-muted-foreground flex items-center text-xs md:text-sm">
                   {key !== "balance" && (
                     <span
-                      className={`io-marker io-${key}`}
+                      className={cn(MARKER_CLASS, MARKER[key])}
                       aria-hidden="true"
                     />
                   )}
                   {t(`total_${key}`)}
                 </span>
-                <strong>
+                <strong className="mt-1.5 block text-xl font-semibold tabular-nums md:text-3xl">
                   {key === "balance"
                     ? signed(report[key])
                     : format(report[key])}
-                  <small>{t("unit")}</small>
+                  <small className="text-muted-foreground ml-1.5 text-xs font-normal">
+                    {t("unit")}
+                  </small>
                 </strong>
-              </div>
+              </Card>
             ))}
           </div>
-          <div className="io-encounter-total">
+          <div className="text-muted-foreground flex flex-wrap items-baseline gap-2 text-xs">
             <span>{t("encounter_balance")}</span>
-            <b>
+            <b className="text-foreground tabular-nums">
               {signed(result.balance)} {t("unit")}
             </b>
           </div>
@@ -143,139 +190,190 @@ export default function IOHistory({
             <p role="status">{t("history_undated")}</p>
           )}
           {!report.entries.length ? (
-            <div className="io-card io-empty" role="status">
-              {t("history_empty")}
-            </div>
+            <Empty role="status" className="py-7">
+              <EmptyHeader>
+                <EmptyDescription>{t("history_empty")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : (
             <>
-              <section
-                className="io-card io-hourly"
+              <Card
+                size="sm"
+                role="region"
                 aria-label={t("hourly_title")}
+                className={CARD_CLASS}
               >
-                <div className="io-card-heading">
-                  <h3>{t("hourly_title")}</h3>
-                  <div className="io-legend">
+                <CardHeader>
+                  <CardTitle role="heading" aria-level={3}>
+                    {t("hourly_title")}
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    {t("hourly_scope")}
+                  </CardDescription>
+                  <CardAction className="flex gap-4 text-xs">
                     {(["input", "output"] as const).map((direction) => (
-                      <span key={direction}>
+                      <span key={direction} className="flex items-center">
                         <span
-                          className={`io-marker io-${direction}`}
+                          className={cn(MARKER_CLASS, MARKER[direction])}
                           aria-hidden="true"
                         />
                         {t(direction)}
                       </span>
                     ))}
-                  </div>
-                </div>
-                <p className="io-scope">{t("hourly_scope")}</p>
-                <div
-                  className="io-table-scroll"
-                  tabIndex={0}
-                  role="region"
-                  aria-label={t("hourly_title")}
-                >
-                  <div className="io-hour-chart">
-                    {report.hours.map((hour) => {
-                      const label = timeFormat.format(hour.time);
-                      const description = hour.count
-                        ? t("hour_summary", {
-                            time: label,
-                            input: format(hour.input),
-                            output: format(hour.output),
-                          })
-                        : t("hour_empty", { time: label });
-                      return (
-                        <div
-                          className="io-hour"
-                          key={hour.time}
-                          tabIndex={0}
-                          aria-label={description}
-                        >
-                          <div className="io-hour-positive">
-                            <div
-                              className="io-input"
-                              style={{ height: `${(hour.input / max) * 100}%` }}
-                            />
-                          </div>
-                          <div className="io-hour-negative">
-                            <div
-                              className="io-output"
-                              style={{
-                                height: `${(hour.output / max) * 100}%`,
-                              }}
-                            />
-                          </div>
-                          <span className="io-hour-label">{label}</span>
-                          <span className="io-chart-tooltip" role="tooltip">
-                            {description}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </section>
-              <div className="io-breakdowns">
-                <section className="io-card" aria-label={t("by_shift")}>
-                  <div className="io-card-heading">
-                    <h3>{t("by_shift")}</h3>
-                    <span className="io-muted">{t("unit")}</span>
-                  </div>
+                  </CardAction>
+                </CardHeader>
+                <CardContent>
                   <div
-                    className="io-table-scroll"
+                    className={SCROLL_REGION}
+                    tabIndex={0}
+                    role="region"
+                    aria-label={t("hourly_title")}
+                  >
+                    <div className="flex min-w-[760px] gap-1.25 pt-2 pb-1">
+                      {report.hours.map((hour) => {
+                        const label = timeFormat.format(hour.time);
+                        const description = hour.count
+                          ? t("hour_summary", {
+                              time: label,
+                              input: format(hour.input),
+                              output: format(hour.output),
+                            })
+                          : t("hour_empty", { time: label });
+                        return (
+                          <TooltipComponent
+                            key={hour.time}
+                            content={description}
+                          >
+                            <div
+                              className="focus-visible:outline-ring min-w-0 flex-1 rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+                              tabIndex={0}
+                              aria-label={description}
+                            >
+                              <div className="border-stronger-border flex h-21 flex-col justify-end border-b">
+                                <div
+                                  className={cn(
+                                    "rounded-t-[3px]",
+                                    MARKER.input,
+                                  )}
+                                  style={{
+                                    height: `${(hour.input / max) * 100}%`,
+                                  }}
+                                />
+                              </div>
+                              <div className="h-21">
+                                <div
+                                  className={cn(
+                                    "rounded-b-[3px]",
+                                    MARKER.output,
+                                  )}
+                                  style={{
+                                    height: `${(hour.output / max) * 100}%`,
+                                  }}
+                                />
+                              </div>
+                              <span className="text-muted-foreground mt-2 block text-center text-[10px] tabular-nums">
+                                {label}
+                              </span>
+                            </div>
+                          </TooltipComponent>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card
+                  size="sm"
+                  role="region"
+                  aria-label={t("by_shift")}
+                  className={CARD_CLASS}
+                >
+                  <CardHeader className="border-b">
+                    <CardTitle role="heading" aria-level={3}>
+                      {t("by_shift")}
+                    </CardTitle>
+                    <CardAction className="text-muted-foreground text-xs">
+                      {t("unit")}
+                    </CardAction>
+                  </CardHeader>
+                  <div
+                    className={SCROLL_REGION}
                     tabIndex={0}
                     role="region"
                     aria-label={t("by_shift")}
                   >
-                    <table className="io-shift-table">
-                      <thead>
-                        <tr>
+                    <Table className="min-w-[400px] tabular-nums">
+                      <TableHeader>
+                        <TableRow>
                           {["shift", "input", "output", "balance", "urine"].map(
                             (key) => (
-                              <th scope="col" key={key}>
+                              <TableHead
+                                scope="col"
+                                key={key}
+                                className={cn(
+                                  "px-4",
+                                  key !== "shift" && "text-right",
+                                )}
+                              >
                                 {t(key)}
-                              </th>
+                              </TableHead>
                             ),
                           )}
-                        </tr>
-                      </thead>
-                      <tbody>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {report.shifts.map((shift) => (
-                          <tr key={shift.key}>
-                            <th scope="row">
+                          <TableRow key={shift.key}>
+                            <TableHead
+                              scope="row"
+                              className="h-auto bg-transparent px-4 py-2"
+                            >
                               {t(shift.key)}
-                              <span className="io-muted io-block">
+                              <span className="text-muted-foreground block text-xs font-normal">
                                 {shift.range}
                               </span>
-                            </th>
+                            </TableHead>
                             {(
                               ["input", "output", "balance", "urine"] as const
                             ).map((key) => (
-                              <td key={key}>
+                              <TableCell key={key} className="px-4 text-right">
                                 {shift.count
                                   ? key === "balance"
                                     ? signed(shift[key])
                                     : format(shift[key])
                                   : "—"}
-                              </td>
+                              </TableCell>
                             ))}
-                          </tr>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
-                  <p className="io-card-footnote">{t("shift_scope")}</p>
-                </section>
-                <section className="io-card" aria-label={t("by_source")}>
-                  <div className="io-card-heading">
-                    <h3>{t("by_source")}</h3>
-                    <span className="io-muted">{t("unit")}</span>
-                  </div>
-                  <div className="io-sources">
+                  <CardFooter className="text-muted-foreground pt-3 text-xs">
+                    <p>{t("shift_scope")}</p>
+                  </CardFooter>
+                </Card>
+                <Card
+                  size="sm"
+                  role="region"
+                  aria-label={t("by_source")}
+                  className={CARD_CLASS}
+                >
+                  <CardHeader className="border-b">
+                    <CardTitle role="heading" aria-level={3}>
+                      {t("by_source")}
+                    </CardTitle>
+                    <CardAction className="text-muted-foreground text-xs">
+                      {t("unit")}
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-6 pt-4">
                     {(["input", "output"] as const).map((direction) => (
                       <div key={direction}>
-                        <h4>
+                        <h4 className="flex items-center font-medium">
                           <span
-                            className={`io-marker io-${direction}`}
+                            className={cn(MARKER_CLASS, MARKER[direction])}
                             aria-hidden="true"
                           />
                           {t(direction)}
@@ -283,24 +381,31 @@ export default function IOHistory({
                         {!report.sources.some(
                           (source) => source.kind.direction === direction,
                         ) && (
-                          <p className="io-muted">{t(`empty_${direction}`)}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {t(`empty_${direction}`)}
+                          </p>
                         )}
                         {report.sources
                           .filter(
                             (source) => source.kind.direction === direction,
                           )
                           .map((source) => (
-                            <div className="io-source" key={source.kind.key}>
-                              <div>
+                            <div className="mt-3 text-xs" key={source.kind.key}>
+                              <div className="flex justify-between gap-3">
                                 <span>{t(source.kind.key)}</span>
-                                <b>{format(source.volume)}</b>
+                                <b className="font-medium tabular-nums">
+                                  {format(source.volume)}
+                                </b>
                               </div>
                               <div
-                                className="io-source-track"
+                                className="bg-muted-background mt-1.5 h-1 rounded-xs"
                                 aria-hidden="true"
                               >
                                 <div
-                                  className={`io-${direction}`}
+                                  className={cn(
+                                    "h-1 rounded-xs",
+                                    MARKER[direction],
+                                  )}
                                   style={{
                                     width: `${report[direction] ? (source.volume / report[direction]) * 100 : 0}%`,
                                   }}
@@ -310,55 +415,74 @@ export default function IOHistory({
                           ))}
                       </div>
                     ))}
-                  </div>
-                </section>
+                  </CardContent>
+                </Card>
               </div>
-              <section className="io-card" aria-label={t("entries")}>
-                <div className="io-card-heading">
-                  <h3>
+              <Card
+                size="sm"
+                role="region"
+                aria-label={t("entries")}
+                className={CARD_CLASS}
+              >
+                <CardHeader className="border-b">
+                  <CardTitle role="heading" aria-level={3}>
                     {t("entries")}{" "}
-                    <span className="io-count">{entries.length}</span>
-                  </h3>
-                  <div
-                    className="io-filter"
-                    role="group"
-                    aria-label={t("filter_entries")}
-                  >
-                    {["all", "input", "output"].map((key) => (
-                      <Button
-                        type="button"
-                        key={key}
-                        aria-pressed={filter === key}
-                        onClick={() => setFilter(key)}
-                      >
-                        {t(key)}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
+                    <span className="text-muted-foreground ml-1.5 text-xs font-normal">
+                      {entries.length}
+                    </span>
+                  </CardTitle>
+                  <CardAction className="print:hidden">
+                    <ToggleGroup
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("filter_entries")}
+                      value={[filter]}
+                      onValueChange={(value) => {
+                        if (value[0]) setFilter(value[0]);
+                      }}
+                    >
+                      {["all", "input", "output"].map((key) => (
+                        <ToggleGroupItem key={key} value={key}>
+                          {t(key)}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </CardAction>
+                </CardHeader>
                 <div
-                  className="io-table-scroll"
+                  className={SCROLL_REGION}
                   tabIndex={0}
                   role="region"
                   aria-label={t("entries")}
+                  data-slot="io-history-entries"
                 >
-                  <table className="io-history-entries">
-                    <thead>
-                      <tr>
+                  <Table className="min-w-[700px]">
+                    <TableHeader>
+                      <TableRow>
                         {["recorded_at", "type", "kind", "notes", "volume"].map(
                           (key) => (
-                            <th scope="col" key={key}>
+                            <TableHead
+                              scope="col"
+                              key={key}
+                              className={cn(
+                                "px-4",
+                                key === "volume" && "text-right",
+                              )}
+                            >
                               {t(key)}
-                            </th>
+                            </TableHead>
                           ),
                         )}
-                      </tr>
-                    </thead>
-                    <tbody>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {entries.map((entry) => (
-                        <tr key={entry.id}>
-                          <td>
-                            <time dateTime={entry.recordedAt}>
+                        <TableRow key={entry.id}>
+                          <TableCell className="px-4 align-top">
+                            <time
+                              className="tabular-nums"
+                              dateTime={entry.recordedAt}
+                            >
                               {new Date(entry.recordedAt).toLocaleString(
                                 undefined,
                                 {
@@ -369,35 +493,49 @@ export default function IOHistory({
                                 },
                               )}
                             </time>
-                          </td>
-                          <td>
-                            <span className="io-badge">
+                          </TableCell>
+                          <TableCell className="px-4 align-top">
+                            <Badge variant="outline" size="sm">
                               <span
-                                className={`io-marker io-${entry.kind.direction}`}
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  MARKER[entry.kind.direction],
+                                )}
                                 aria-hidden="true"
                               />
                               {t(entry.kind.direction)}
-                            </span>
-                          </td>
-                          <td>{t(entry.kind.key)}</td>
-                          <td className="io-notes">{entry.note || "—"}</td>
-                          <td className="io-numeric">{format(entry.volume)}</td>
-                        </tr>
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="px-4 align-top whitespace-normal">
+                            {t(entry.kind.key)}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground max-w-[360px] px-4 align-top text-xs whitespace-pre-wrap wrap-anywhere">
+                            {entry.note || "—"}
+                          </TableCell>
+                          <TableCell className="px-4 text-right align-top font-medium tabular-nums">
+                            {format(entry.volume)}
+                          </TableCell>
+                        </TableRow>
                       ))}
                       {!entries.length && (
-                        <tr>
-                          <td colSpan={5} className="io-empty">
+                        <TableRow>
+                          <TableCell
+                            colSpan={5}
+                            className="text-muted-foreground px-4 py-7 text-center whitespace-normal"
+                          >
                             {t("filter_empty")}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       )}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
-              </section>
+              </Card>
             </>
           )}
-          <p className="io-scope io-limits">{t("history_limits")}</p>
+          <p className="text-muted-foreground border-t pt-3 text-xs">
+            {t("history_limits")}
+          </p>
         </>
       )}
     </section>

@@ -1,8 +1,13 @@
 import { useCallback } from "react";
-import { useTranslation } from "../hooks/useTranslation";
-import { loadObservations } from "../lib/api";
-import "../style/index.css";
-import type { PluginEncounterTabProps } from "../types/host";
+
+import { useTranslation } from "@/hooks/useTranslation";
+
+import { loadObservations } from "@/lib/api";
+import { PLUG_ROOT_CLASS } from "@/lib/plug-root";
+import { cn } from "@/lib/utils";
+import "@/style/index.css";
+import type { PluginEncounterTabProps } from "@/types/host";
+
 import IOHistory from "./IOHistory";
 
 export default function IOBalanceTab({
@@ -17,7 +22,10 @@ export default function IOBalanceTab({
     [patientId, encounterId],
   );
   return (
-    <div className="care-io-balance-fe io-balance-tab">
+    <div
+      className={cn(PLUG_ROOT_CLASS, "min-w-0 text-sm")}
+      data-slot="io-balance-tab"
+    >
       {patientId && encounterId ? (
         <IOHistory key={`${patientId}/${encounterId}`} load={load} />
       ) : (
