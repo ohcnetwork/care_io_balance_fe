@@ -45,4 +45,4 @@ Each entry is saved as a standard CARE observation, so no extra server setup is 
 
 ---
 
-For developers: [DEVELOPMENT.md](DEVELOPMENT.md) covers setup, building, styling and known limits, and [SCHEMA.md](SCHEMA.md) describes the saved data. Licensed under MIT.
+For developers: [DEVELOPMENT.md](https://github.com/ohcnetwork/care_io_balance_fe/blob/care-3.1/DEVELOPMENT.md) covers setup, building, styling and known limits, and [SCHEMA.md](https://github.com/ohcnetwork/care_io_balance_fe/blob/care-3.1/SCHEMA.md) describes the saved data. Licensed under MIT.
